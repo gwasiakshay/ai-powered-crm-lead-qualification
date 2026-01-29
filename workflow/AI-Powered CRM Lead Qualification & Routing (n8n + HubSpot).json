@@ -1,0 +1,833 @@
+{
+  "name": "AI-Powered CRM Lead Qualification & Routing (n8n + HubSpot)",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "openai/gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 150,
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        528,
+        160
+      ],
+      "id": "d8fff5d0-836f-4f16-89eb-a9856c781825",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "xCFisvyFlgbViAwZ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "24dc9b3e-f874-4f29-99d7-3057722c3413",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -48,
+        -64
+      ],
+      "id": "ffc16cde-042b-4cac-bc9a-ca24be65d161",
+      "name": "Lead Intake Webhook",
+      "webhookId": "24dc9b3e-f874-4f29-99d7-3057722c3413"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI assistant that classifies inbound sales leads.\nReturn only valid JSON.\n\nAnalyze the following lead and return JSON with:\n- intent (sales | support | partnership | general | spam)\n- confidence (0 to 1)\n- urgency (low | medium | high)\n- reasoning (one short sentence)\n\nLead:\n{{ $json.message }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        272,
+        -64
+      ],
+      "id": "70aaa603-3e25-4839-81da-4b918c256923",
+      "name": "Intent Classification"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ffe1d107-d703-4e34-990c-722bce3f12f9",
+              "leftValue": "={{$json.intent}}",
+              "rightValue": "sales",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "c44927bb-8a21-49ed-8860-57cbd57428e1",
+              "leftValue": "={{ $json.confidence }}",
+              "rightValue": 0.8,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        -128
+      ],
+      "id": "0c8f9237-1e91-4975-a83f-dce56bba6a45",
+      "name": "Is High-Intent Sales Lead?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "519f08c0-ed41-453e-88e8-86d46052405c",
+              "leftValue": "={{$json.intent}}",
+              "rightValue": "support",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        112
+      ],
+      "id": "e01e1c66-0ab1-44f9-b846-7a951cd2e6cf",
+      "name": "Is Support Request?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7f9d150a-c246-4dd7-9f3d-c0e57b2d8fdf",
+              "name": "lead_name",
+              "value": "={{ $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "dcf823e6-ef84-45c6-ac09-9c00d333d4f9",
+              "name": "email",
+              "value": "={{ $json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "5a441a13-487d-4404-af0a-e7828b8c1116",
+              "name": "company",
+              "value": "={{ $json.body.company }}",
+              "type": "string"
+            },
+            {
+              "id": "eacaf027-9f05-4484-a149-1c4cd366ac8e",
+              "name": "message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "eed88162-3eab-48bc-8c2a-8cb647c815da",
+              "name": "source",
+              "value": "={{ $json.body.source }}",
+              "type": "string"
+            },
+            {
+              "id": "d23f4c5f-902c-4a17-b2d8-358d3a213f3f",
+              "name": "received_at",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        -64
+      ],
+      "id": "e52edaec-537d-429e-a7da-edbd2e464dbe",
+      "name": "02 – Normalize Lead Payload"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "de3d8f50-7e4f-4e3a-8656-733eeb38c501",
+              "name": "intent",
+              "value": "={{ JSON.parse($json.text).intent }}",
+              "type": "string"
+            },
+            {
+              "id": "addf9ae6-a144-4cf8-a9f2-3ba9cc8d0d05",
+              "name": "confidence",
+              "value": "={{ JSON.parse($json.text).confidence }}",
+              "type": "string"
+            },
+            {
+              "id": "fdfc3786-32c0-4ad5-84a7-6a51c302e7b0",
+              "name": "urgency",
+              "value": "={{ JSON.parse($json.text).urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "bcfe9732-b991-4460-85e3-c1e47fc7737e",
+              "name": "reasoning",
+              "value": "={{ JSON.parse($json.text).reasoning }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        528,
+        -64
+      ],
+      "id": "13f672a1-1acd-4a76-836e-0f251c21b2e0",
+      "name": "Parse AI Classification Output"
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "email": "={{ $('02 – Normalize Lead Payload').item.json.email }}",
+        "additionalFields": {
+          "companyName": "={{ $('02 – Normalize Lead Payload').item.json.company }}",
+          "firstName": "={{ $('02 – Normalize Lead Payload').item.json.lead_name }}",
+          "leadStatus": "NEW",
+          "membershipNote": "={{$json.reasoning}}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -224
+      ],
+      "id": "5ce74957-a579-4356-9bbc-9c3a66aa7898",
+      "name": "Create / Update Contact (HubSpot)",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "ArLHlUWSjFBHgRbe",
+          "name": "HubSpot App Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU",
+          "mode": "list",
+          "cachedResultName": "AI Lead Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "sales_leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{$now}}",
+            "name": "={{ $('Lead Intake Webhook').item.json.body.name }}",
+            "email": "={{ $('Lead Intake Webhook').item.json.body.email }}",
+            "company": "={{ $('Lead Intake Webhook').item.json.body.company }}",
+            "intent": "={{ $('Parse AI Classification Output').item.json.intent }}",
+            "confidence": "={{ $('Parse AI Classification Output').item.json.confidence }}",
+            "urgency": "={{ $('Parse AI Classification Output').item.json.urgency }}",
+            "status": "sent_to_hubspot"
+          },
+          "matchingColumns": [
+            "name"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        -224
+      ],
+      "id": "bf6d6c06-8e08-4768-9c93-5a64248f42f9",
+      "name": "Log Sales Lead (Google Sheets)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HUakYfMsS4UiqTHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU",
+          "mode": "list",
+          "cachedResultName": "AI Lead Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1853199796,
+          "mode": "list",
+          "cachedResultName": "support_leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit#gid=1853199796"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "{{$now}}",
+            "name ": "{{$json.lead_name}}",
+            "message": "{{$json.message}}",
+            "email": "{{$json.email}}",
+            "urgency": "{{$json.urgency}}",
+            "status": "support_queue"
+          },
+          "matchingColumns": [
+            "name "
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name ",
+              "displayName": "name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        976,
+        16
+      ],
+      "id": "3f77bf33-dd70-412e-8c8f-f64f7b5132d2",
+      "name": "Log Support Lead (Google Sheets)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HUakYfMsS4UiqTHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU",
+          "mode": "list",
+          "cachedResultName": "AI Lead Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1197437254,
+          "mode": "list",
+          "cachedResultName": "manual_review",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit#gid=1197437254"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "{{$now}}",
+            "timestamp": "{{$json.lead_name}}",
+            "email": "{{$json.email}}",
+            "intent": "{{$json.intent}}",
+            "confidence": "{{$json.confidence}}",
+            "notes": "Needs manual check"
+          },
+          "matchingColumns": [
+            "name"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        976,
+        208
+      ],
+      "id": "99d1807b-4e1a-4a9b-b289-95486289b844",
+      "name": "Log Manual Review Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HUakYfMsS4UiqTHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        16
+      ],
+      "id": "24999a87-a3d7-4e5c-8565-6f6eca208349",
+      "name": "Error Handler"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU",
+          "mode": "list",
+          "cachedResultName": "AI Lead Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1851046760,
+          "mode": "list",
+          "cachedResultName": "errors",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1YWL4sUPGhPqLobyf3W3fH_wYtmlIHeDx1WFhJvYe_VU/edit#gid=1851046760"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "{{$now}}",
+            "workflow": "AI Lead Qualification",
+            "error_message": "{{$json.error.message}}",
+            "step": "{{$json.node.name}}"
+          },
+          "matchingColumns": [
+            "workflow"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1296,
+        288
+      ],
+      "id": "fbda4837-8ac4-48e3-b546-af2d80c7e2d6",
+      "name": "Log Error (Google Sheets)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HUakYfMsS4UiqTHi",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Intent Classification",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Intake Webhook": {
+      "main": [
+        [
+          {
+            "node": "02 – Normalize Lead Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Classification": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Classification Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is High-Intent Sales Lead?": {
+      "main": [
+        [
+          {
+            "node": "Create / Update Contact (HubSpot)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Support Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Support Request?": {
+      "main": [
+        [
+          {
+            "node": "Log Support Lead (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Manual Review Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 – Normalize Lead Payload": {
+      "main": [
+        [
+          {
+            "node": "Intent Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Classification Output": {
+      "main": [
+        [
+          {
+            "node": "Is High-Intent Sales Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create / Update Contact (HubSpot)": {
+      "main": [
+        [
+          {
+            "node": "Log Sales Lead (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Log Error (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "2440badb-5419-45dd-bd43-527351d10209",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "05b54351dc93b0fbc57c8c2740758647288de9a9b3d38c48d418b58110e509a7"
+  },
+  "id": "duKNs15VYu87o_pkC4ME_",
+  "tags": []
+}
